@@ -19,21 +19,9 @@
 :root{padding-top:calc(env(safe-area-inset-top,0px) + 16px) !important}
 body::before{content:"TEST COPY \2014\0020Version 30 \2014\0020not your real game";position:fixed;left:0;right:0;top:env(safe-area-inset-top,0px);height:16px;z-index:99999;
   background:#b45309;color:#fff;font:700 10px/16px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.08em;text-align:center;text-transform:uppercase;pointer-events:none}
-.sheet,.panel{touch-action:pan-x pan-y pinch-zoom}
+/* STAGE C (test copy only): larger court figures */
+.hface.court .hart:not([src$="joker.webp"]){transform:scale(1.08);transform-origin:50% 50%}
 </style>
-<script>
-/* TEST COPY ONLY: two fingers can zoom while a panel is open; closing the panel puts the screen back to normal size */
-(function(){
-  var m = document.querySelector('meta[name="viewport"]');
-  var LOCK = "width=device-width,initial-scale=1,viewport-fit=cover,minimum-scale=1,maximum-scale=1,user-scalable=no";
-  var FREE = "width=device-width,initial-scale=1,viewport-fit=cover,minimum-scale=1,maximum-scale=4,user-scalable=yes";
-  function sync(){ var want = document.querySelector(".sheet") ? FREE : LOCK; if(m.getAttribute("content") !== want) m.setAttribute("content", want); }
-  addEventListener("DOMContentLoaded", function(){
-    new MutationObserver(sync).observe(document.body, { childList:true, subtree:true });
-    sync();
-  });
-})();
-</script>
 </head><body>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1933,8 +1921,8 @@ var HSYM = '<svg id="hsyms" width="0" height="0" style="position:absolute" aria-
   + '<g id="hcorner" stroke="#94651f" stroke-width="7" stroke-linecap="round"><path d="M500 66 C500 24 566 24 566 66 C566 91 542 101 527 83 C516 69 535 53 547 68 M468 60 C468 27 535 27 535 60 M550 108 V154"/></g>'
   + '<use href="#hcorner" transform="rotate(180 300 440)"/></g></symbol>'
   + '<symbol id="hdivider" viewBox="0 0 600 880" preserveAspectRatio="none">'
-  + '<rect x="32" y="426" width="536" height="28" rx="10" fill="#a5752e" stroke="#765118" stroke-width="4"/>'
-  + '<path d="M44 437 H556" fill="none" stroke="#e0bc70" stroke-width="4" stroke-linecap="round"/></symbol></svg>';
+  + '<path d="M46 440 Q300 427 554 440 Q300 453 46 440Z" fill="#a5752e" stroke="#765118" stroke-width="2.5" stroke-linejoin="round"/>'
+  + '<path d="M110 438 H490" fill="none" stroke="#e0bc70" stroke-width="2.5" stroke-linecap="round"/></symbol></svg>';
 function hKey(id){
   if(isJokerCard(id)) return "joker";
   var e = eff(id), s = Math.floor(e / 13), r = (e % 13) + 1;
@@ -3961,6 +3949,18 @@ try{
     }
   }).observe(document.getElementById("app"), { childList:true });
 }catch(e){}
+/* Version 30: two fingers can zoom while a panel is open (small print, the
+   record table); the table itself stays locked so a stray pinch cannot move it.
+   Closing the last panel puts the screen back to its normal size. */
+(function(){
+  var m = document.querySelector('meta[name="viewport"]');
+  if(!m || !/user-scalable=no/.test(m.getAttribute("content") || "")) return;
+  var LOCK = "width=device-width,initial-scale=1,viewport-fit=cover,minimum-scale=1,maximum-scale=1,user-scalable=no";
+  var FREE = "width=device-width,initial-scale=1,viewport-fit=cover,minimum-scale=1,maximum-scale=4,user-scalable=yes";
+  function sync(){ var want = document.querySelector(".sheet") ? FREE : LOCK; if(m.getAttribute("content") !== want) m.setAttribute("content", want); }
+  var host = document.getElementById("app");
+  if(host && window.MutationObserver) new MutationObserver(sync).observe(host, { childList:true });
+})();
 function openSheet(html){
   if(!document.querySelector(".sheet")){
     var ae = document.activeElement;
@@ -4532,6 +4532,7 @@ try{
   background:rgba(6,18,14,.9);border:1px solid rgba(255,255,255,.32);color:#fff;font:700 11px/15px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   text-align:center;pointer-events:none;font-variant-numeric:tabular-nums}
 #wcnt:empty{display:none}
+.sheet,.panel{touch-action:pan-x pan-y pinch-zoom}
 #board.side .slot[data-pile="stock"] .lbl{letter-spacing:0}
 .hface .eix.hjk b{font-size:calc(var(--cw)*.2);letter-spacing:-.01em}
 .card:not(.cov) .hface.court .eix.hjk b{font-size:calc(var(--cw)*.2);letter-spacing:-.01em}
