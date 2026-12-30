@@ -19,8 +19,6 @@
 :root{padding-top:calc(env(safe-area-inset-top,0px) + 16px) !important}
 body::before{content:"TEST COPY \2014\0020Version 30 \2014\0020not your real game";position:fixed;left:0;right:0;top:env(safe-area-inset-top,0px);height:16px;z-index:99999;
   background:#b45309;color:#fff;font:700 10px/16px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.08em;text-align:center;text-transform:uppercase;pointer-events:none}
-/* STAGE C (test copy only): larger court figures */
-.hface.court .hart:not([src$="joker.webp"]){transform:scale(1.08);transform-origin:50% 50%}
 </style>
 </head><body>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -305,7 +303,7 @@ button{font-family:inherit;color:inherit;touch-action:manipulation}
 .idx .jt{font-weight:700;color:var(--brass-dim)}
 .face.jokface .idx{flex-direction:column;align-items:flex-start;
   gap:calc(var(--ch)*.008);left:calc(var(--cw)*.085)}
-.face.jokface .idx .jt{font-size:calc(var(--cw)*.15);letter-spacing:.03em;line-height:1}
+.face.jokface .idx .jt{font-size:calc(var(--cw)*.24);letter-spacing:0;line-height:1}
 .face.jokface .idx .as{display:flex;align-items:baseline;gap:calc(var(--cw)*.05);line-height:1}
 .face.jokface .idx .r{font-size:calc(var(--cw)*.22)}
 .face.jokface .idx .s{font-size:calc(var(--cw)*.18)}
@@ -1002,6 +1000,7 @@ function drawStock(){
   pushHistory();
   sfx("stock");
   var i, n, c;
+  if(S.piles.stock.length && !S.piles.waste.length && !S.redeals && redealsLeft() === 0) flash("This hand has one pass through the stock. Any card you turn past stays in the waste pile.");
   if(S.piles.stock.length){
     n = Math.min(S.draw, S.piles.stock.length);
     for(i=0;i<n;i++){ c = S.piles.stock.pop(); S.up[c] = 1; S.piles.waste.push(c); }
@@ -1887,9 +1886,11 @@ function flash(msg){
   flashId = setTimeout(function(){ t.hidden = true; }, 4000);
 }
 function setHint(el){
-  var full = defaultHintLine(), v = [full], i;
-  if(full){ if(full.indexOf("Tap the stock") === 0) v.push("Tap a card to send it home · hold to choose where"); v.push("Tap to send home · hold to choose"); }
+  var full = defaultHintLine(), v = [full], i, key = full + "|" + el.clientWidth;
+  if(el.__fit === key) return;            /* same words, same room: nothing to do */
+  if(full){ if(full.indexOf("Tap the stock") === 0) v.push("Tap a card to send it home · hold to choose where"); v.push("Tap to send home · hold to choose"); v.push("Tap: home · hold: choose"); v.push(""); }
   for(i=0;i<v.length;i++){ el.textContent = v[i]; if(el.scrollWidth <= el.clientWidth + 0.5) break; }
+  el.__fit = full + "|" + el.clientWidth;
 }
 window.addEventListener("resize", function(){ var e = document.getElementById("rHint"); if(e && S) setHint(e); });
 function defaultHintLine(){
@@ -2470,6 +2471,7 @@ function render(){
         ZONES.push({ pile:p, x:base.x, y:base.y, w:geo.cw, h:geo.ch });
     }
   }
+  if(typeof wcntPos === "function") wcntPos();
 }
 function fitChanged(){
   var need = tallNeed(), bh = geo.bh, lim;
@@ -2841,13 +2843,29 @@ function showCoach(){
   glowCoach();
   coachPlace();
 }
-/* the box sits at the bottom unless that would cover what it is pointing at */
-function coachPlace(){
+/* the box sits at the bottom unless that would cover what it is pointing at;
+   if the top would cover it too, it takes whichever side covers less */
+var coachPlaceT = [];
+function coachCover(el){
+  var g = board.querySelectorAll(".coach-glow"), cr = el.getBoundingClientRect(), i, r, a = 0;
+  for(i=0;i<g.length;i++){ r = g[i].getBoundingClientRect();
+    a += Math.max(0, Math.min(r.bottom, cr.bottom) - Math.max(r.top, cr.top)) * Math.max(0, Math.min(r.right, cr.right) - Math.max(r.left, cr.left)); }
+  return a;
+}
+function coachPlace(again){
   var el = document.getElementById("coach"); if(!el) return;
-  el.classList.remove("top");
-  var g = board.querySelectorAll(".coach-glow"), cr = el.getBoundingClientRect(), i, r, hit = false;
-  for(i=0;i<g.length;i++){ r = g[i].getBoundingClientRect(); if(r.bottom > cr.top + 2 && r.top < cr.bottom && r.right > cr.left && r.left < cr.right){ hit = true; break; } }
-  if(hit) el.classList.add("top");
+  var opts = ["", "top", "lft", "rgt", "top lft", "top rgt"], best = 0, bestA = Infinity, i, a;
+  for(i=0;i<opts.length;i++){
+    el.className = opts[i];
+    a = coachCover(el);
+    if(a < bestA){ bestA = a; best = i; }
+    if(a <= 4) break;
+  }
+  el.className = opts[best];
+  if(!again){            /* cards may still be gliding into place: look again once they have landed */
+    while(coachPlaceT.length) clearTimeout(coachPlaceT.pop());
+    coachPlaceT.push(setTimeout(function(){ coachPlace(true); }, 450), setTimeout(function(){ coachPlace(true); }, 1300));
+  }
 }
 function glowCoach(){
   clearGlow();
@@ -2880,7 +2898,7 @@ function coachTick(){
   if(st.done) ok = st.done();
   else if(st.moves) ok = (S.moves - coach.base) >= st.moves && cardMovesSince() >= st.moves;
   if(ok){ coach.step++; coach.base = S.moves; coach.cm = 0; showCoach(); }
-  else glowCoach();
+  else { glowCoach(); coachPlace(); }
 }
 /* turning the stock is a move too, but it is not the lesson of that step */
 function cardMovesSince(){ return coach.cm || 0; }
@@ -3491,7 +3509,10 @@ function drawBCard(ctx, x, y, id){
     ctx.fillStyle = "#fdf8eb"; rrect(ctx, x, y, w, h, r); ctx.fill();
     ctx.strokeStyle = "#94651f"; ctx.lineWidth = Math.max(1, w*0.02); ctx.stroke();
     var hk = hKey(id), sp = hk ? hSprite(hk, w, h) : null;
-    if(sp) ctx.drawImage(sp, x + w*0.04, y + h*0.03, w*0.92, h*0.94);
+    if(sp){ var hz = /^[JQK]/.test(hk) ? 1.08 : 1;      /* the same 8% as on the table */
+      if(hz > 1){ ctx.save(); rrect(ctx, x, y, w, h, r); ctx.clip(); }
+      ctx.drawImage(sp, x + w*(0.5 - 0.46*hz), y + h*(0.5 - 0.47*hz), w*0.92*hz, h*0.94*hz);
+      if(hz > 1) ctx.restore(); }
     ctx.textBaseline = "top";
     if(isJokerCard(id)){ ctx.fillStyle = "#191815"; ctx.font = "700 " + (w*0.17) + "px Archivo, sans-serif"; ctx.fillText("JOKER", x + w*0.09, y + h*0.05); return; }
     ctx.fillStyle = prefs.deck === "four" && s === 2 ? "#1556b0" : prefs.deck === "four" && s === 3 ? "#17722f" : isRed(s) ? "#971722" : "#191815";
@@ -3603,12 +3624,13 @@ function updateUI(){
   dt.title = S.daily
     ? "Today's daily deal \u2014 Standard rules"
     : LV().name + (S.variant === "klondike"
-        ? " \u2014 draw " + S.draw + ", " + (isFinite(redealsLeft()) ? redealsLeft() + (redealsLeft() === 1 ? " more pass" : " more passes") + " through the stock" : "unlimited passes through the stock")
+        ? " \u2014 draw " + S.draw + ", " + (isFinite(redealsLeft()) ? (redealsLeft() === 0 ? "last pass" : redealsLeft() + (redealsLeft() === 1 ? " more pass" : " more passes")) + " through the stock" : "unlimited passes through the stock")
         : " \u2014 " + cellIds().length + " free cells");
   jb.title = jk === 0
     ? "No Jokers in this hand"
     : "Place a Joker \u2014 once down, tap or drag it to move it again";
   stockLabel();
+  setHint(document.getElementById("rHint"));
   /* the daily lives inside the difficulty sheet, which is not where anyone
      looks for it - a dot on the button says today's hand is still waiting */
   var dd = a.daily || {};
@@ -4022,7 +4044,7 @@ function confirmDiscard(action, go){
   if(!inProgress() || S.guided || (S.replay && !S.daily)){ go(); return; }
   var st = stats[S.variant].streak || 0;
   var html = '<h2>Leave this hand?</h2>'
-    + '<p class="sub">You are ' + S.moves + ' moves into deal #' + S.seed + '. '
+    + '<p class="sub">You are ' + S.moves + (S.moves === 1 ? ' move' : ' moves') + ' into deal #' + S.seed + '. '
     + action + ' counts this one as a loss'
     + (st ? ' and ends your streak of ' + st : '') + '.</p>'
     + '<div class="rowbtns"><button class="btn" id="dKeep">Keep playing</button>'
@@ -4525,6 +4547,9 @@ try{
 
 /* ---- Version 30 ---- */
 #coach.top{bottom:auto;top:8px}
+.boardwrap:has(#coach.top) .toast{top:auto;bottom:10px}
+#coach.lft{left:8px;transform:none}
+#coach.rgt{left:auto;right:8px;transform:none}
 .slot .lbl,.slot[data-pile="stock"] .lbl{color:rgba(255,255,255,.86)}
 :root[data-felt="light"] .slot .lbl,:root[data-felt="light"] .slot[data-pile="stock"] .lbl{color:#fff}
 :root[data-felt="green"] .slot .lbl,:root[data-felt="green"] .slot[data-pile="stock"] .lbl{color:#fff;background:rgba(0,0,0,.34);border-radius:3px;padding:0 4px;margin:0 -4px}
@@ -4532,6 +4557,7 @@ try{
   background:rgba(6,18,14,.9);border:1px solid rgba(255,255,255,.32);color:#fff;font:700 11px/15px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   text-align:center;pointer-events:none;font-variant-numeric:tabular-nums}
 #wcnt:empty{display:none}
+.hface.court .hart:not([src$="joker.webp"]){transform:scale(1.08);transform-origin:50% 50%}
 .sheet,.panel{touch-action:pan-x pan-y pinch-zoom}
 #board.side .slot[data-pile="stock"] .lbl{letter-spacing:0}
 .hface .eix.hjk b{font-size:calc(var(--cw)*.2);letter-spacing:-.01em}
